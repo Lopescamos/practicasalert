@@ -35,3 +35,6 @@ Thumbs.db
 # Claude Code local overrides
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Reference-only material (not part of the repo)
+_reference/
