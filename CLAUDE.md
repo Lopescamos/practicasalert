@@ -31,7 +31,7 @@ Si vas a programar o responder una pregunta sobre el proyecto, lee primero el do
 ## 2. Stack y convenciones generales
 
 - **Lenguaje:** Python 3.12 en los cuatro servicios.
-- **Gestor de dependencias:** setuptools vía `pyproject.toml`, un `pyproject.toml` y un `.venv/` por servicio.
+- **Gestor de dependencias:** Poetry vía `pyproject.toml`, un `pyproject.toml` y un `.venv/` por servicio.
 - **Framework HTTP:** FastAPI + Pydantic v2 (con `extra="forbid"` en todos los bodies de entrada).
 - **Persistencia (solo `storage-service`):** SQLAlchemy 2 + psycopg 3 + Alembic. PostgreSQL 16, una sola base y un solo esquema.
 - **Orquestación:** n8n (no es código del repo; vive en `docker-compose.yml` y se configura visualmente).
