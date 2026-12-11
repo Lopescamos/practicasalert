@@ -1,0 +1,67 @@
+@startuml PracticasAlert · Modelo de datos (general)
+' Modelo relacional completo del sistema.
+' Única base en PostgreSQL 16, poseída y gestionada por storage-service.
+' Los otros 3 microservicios (scraper, filter, notification) no persisten nada.
+
+!theme plain
+skinparam linetype ortho
+skinparam monochrome false
+skinparam defaultFontName Inter
+skinparam shadowing false
+skinparam roundcorner 8
+
+hide circle
+hide methods
+
+entity "ofertas" as ofertas {
+  * id                     : VARCHAR(64) <<PK>>
+  --
+  * url                    : VARCHAR(1024) <<UK>>
+  * titulo                 : VARCHAR(512)
+  * empresa                : VARCHAR(256)
+  * fecha_publicacion      : TIMESTAMPTZ
+  * descripcion            : TEXT
+  * fuente                 : VARCHAR(32)   -- "practicas_pe" | "bumeran"
+    score                  : FLOAT
+  * fecha_deteccion        : TIMESTAMPTZ
+  * notificada             : BOOLEAN       -- default false
+    fecha_notificacion     : TIMESTAMPTZ
+  --
+  <i>idx ix_ofertas_fecha_deteccion (fecha_deteccion)</i>
+  <i>idx ix_ofertas_fuente (fuente)</i>
+}
+
+entity "pipeline_runs" as runs {
+  * id                     : VARCHAR(64) <<PK>>
+  --
+  * fecha_ejecucion        : TIMESTAMPTZ
+  * ofertas_scrapeadas     : INT           -- default 0
+  * ofertas_filtradas      : INT           -- default 0
+  * ofertas_nuevas         : INT           -- default 0
+  * duracion_segundos      : FLOAT         -- default 0
+  * estado                 : VARCHAR(16)   -- "ok" | "error"
+  --
+  <i>idx ix_pipeline_runs_fecha_ejecucion (fecha_ejecucion)</i>
+}
+
+note right of ofertas
+  **id** = hash SHA1 del **url** (24 chars)
+  generado por scraper-service.
+  Garantiza idempotencia en el pipeline.
+end note
+
+note right of runs
+  Una fila por ejecución del pipeline.
+  Alimenta los KPIs del dashboard:
+  total scrapeado, tasa de filtrado,
+  tiempo entre publicación y detección.
+end note
+
+note bottom
+  Migraciones gestionadas con **Alembic**
+  desde storage-service/alembic/versions/.
+  Las dos tablas son independientes
+  (no hay FK entre ellas).
+end note
+
+@enduml

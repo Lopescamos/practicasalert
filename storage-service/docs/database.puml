@@ -1,0 +1,80 @@
+@startuml storage-service · Modelo de datos
+' Modelo relacional poseído y gestionado por storage-service.
+' Único microservicio del sistema con base de datos propia.
+
+!theme plain
+skinparam linetype ortho
+skinparam monochrome false
+skinparam defaultFontName Inter
+skinparam shadowing false
+skinparam roundcorner 8
+
+hide circle
+hide methods
+
+entity "ofertas" as ofertas {
+  * id                     : VARCHAR(64) <<PK>>
+  --
+  * url                    : VARCHAR(1024) <<UK>>
+  * titulo                 : VARCHAR(512)
+  * empresa                : VARCHAR(256)
+  * fecha_publicacion      : TIMESTAMPTZ
+  * descripcion            : TEXT                -- default ''
+  * fuente                 : VARCHAR(32)         -- "practicas_pe" | "bumeran"
+    score                  : FLOAT               -- [0, 1] o null
+  * fecha_deteccion        : TIMESTAMPTZ         -- asignado en /save
+  * notificada             : BOOLEAN             -- default false
+    fecha_notificacion     : TIMESTAMPTZ         -- asignado por notification-service
+  --
+  <i>idx ix_ofertas_fecha_deteccion (fecha_deteccion)</i>
+  <i>idx ix_ofertas_fuente (fuente)</i>
+}
+
+entity "pipeline_runs" as runs {
+  * id                     : VARCHAR(64) <<PK>>
+  --
+  * fecha_ejecucion        : TIMESTAMPTZ
+  * ofertas_scrapeadas     : INT                 -- default 0
+  * ofertas_filtradas      : INT                 -- default 0
+  * ofertas_nuevas         : INT                 -- default 0
+  * duracion_segundos      : FLOAT               -- default 0
+  * estado                 : VARCHAR(16)         -- "ok" | "error"
+  --
+  <i>idx ix_pipeline_runs_fecha_ejecucion (fecha_ejecucion)</i>
+}
+
+note right of ofertas
+  **Reglas de ciclo de vida:**
+  • scraper-service produce id, url, titulo, empresa,
+    fecha_publicacion, descripcion, fuente.
+  • filter-service completa score.
+  • storage-service asigna fecha_deteccion en /save.
+  • notification-service pone notificada=true
+    y fecha_notificacion vía POST /ofertas/{id}/notificada.
+
+  **Idempotencia:**
+  INSERT ... ON CONFLICT (id) DO NOTHING.
+  Llamar /save con el mismo id dos veces es no-op.
+end note
+
+note right of runs
+  **Alimenta GET /kpis:**
+  • tasa_filtrado = ofertas_filtradas / ofertas_scrapeadas
+    (del último run).
+  • estado_pipeline (semáforo) deriva de estado
+    y edad del último run.
+
+  **Upsert:**
+  En /runs se usa session.merge(row), así que
+  reintentos de n8n con el mismo id no duplican.
+end note
+
+note bottom
+  **Migraciones**: Alembic (alembic/versions/).
+  **Driver**: psycopg 3 vía SQLAlchemy 2.
+  Las dos tablas son independientes (no hay FK entre ellas) —
+  un pipeline_run no referencia a las ofertas puntuales
+  que procesó.
+end note
+
+@enduml
