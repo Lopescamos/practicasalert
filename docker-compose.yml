@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: practicas_alert
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  storage-service:
+    build: ./storage-service
+    env_file:
+      - ./storage-service/.env
+    ports:
+      - "8001:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  scraper-service:
+    build: ./scraper-service
+    env_file:
+      - ./scraper-service/.env
+    ports:
+      - "8002:8000"
+    depends_on:
+      - storage-service
+
+  filter-service:
+    build: ./filter-service
+    env_file:
+      - ./filter-service/.env
+    ports:
+      - "8003:8000"
+
+  notification-service:
+    build: ./notification-service
+    env_file:
+      - ./notification-service/.env
+    ports:
+      - "8004:8000"
+    depends_on:
+      - storage-service
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - scraper-service
+      - filter-service
+      - storage-service
+      - notification-service
+
+volumes:
+  pgdata:
+  n8n_data:
