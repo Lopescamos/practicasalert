@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - storage-service
+          - scraper-service
+          - filter-service
+          - notification-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pipx install poetry==2.5.1
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.service }}
+        run: poetry install --no-interaction
+
+      - name: Run tests
+        working-directory: ${{ matrix.service }}
+        run: poetry run pytest -q
+
+  docker-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - storage-service
+          - scraper-service
+          - filter-service
+          - notification-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t practicas-alert/${{ matrix.service }} ./${{ matrix.service }}
